@@ -383,9 +383,10 @@ def run_commands(ctx: Context, tool: dict, cmds: list[list[str]], why: str) -> N
         print("    (dry run: not executed)")
         return
     for argv in cmds:
+        # Checked just before each command, not up front: an earlier command in the
+        # list (e.g. apt-get install rustup) may be what puts a later one on PATH.
         if shutil.which(argv[0]) is None:
             raise ToolError(f"'{argv[0]}' not found on PATH, cannot {why}")
-    for argv in cmds:
         rc = subprocess.run(argv, check=False).returncode
         if rc != 0:
             raise ToolError(f"`{shlex.join(argv)}` exited {rc} while {why}")

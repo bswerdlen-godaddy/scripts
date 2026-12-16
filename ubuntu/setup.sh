@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Ubuntu workstation setup. Runs each step in order and stops on the first failure.
 #   1. apt update + upgrade
-#   2. install-cargo.sh (rustup + cargo)
-#   3. claude-tools sync (install enabled tools, apply Claude permissions)
+#   2. claude-tools sync (install enabled tools, including cargo when a tool
+#      needs it, and apply their Claude permissions)
 #
-# Usage: setup.sh [--yes]   (--yes skips the confirmation prompts of steps 2 and 3)
+# Usage: setup.sh [--yes]   (--yes skips the claude-tools prompts)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,10 +23,8 @@ step "apt: update catalog and upgrade packages"
 sudo apt-get update
 sudo apt-get upgrade -y
 
-step "cargo"
-"$HERE/install-cargo.sh" "${YES[@]}"
-
-# cargo is not on PATH yet in this shell if it was just installed.
+# cargo install puts binaries (difft, watchexec) in ~/.cargo/bin, which claude-tools
+# must be able to find to verify the install.
 export PATH="$HOME/.cargo/bin:$PATH"
 
 step "claude-tools sync"

@@ -1,0 +1,754 @@
+#!/usr/bin/env python3
+"""claude-tools: enable or disable CLI tools for Claude Code.
+
+For each tool in the JSON registry this keeps three things in step: the
+installed binary, an optional symlink in ~/.local/bin, and the tool's Claude
+permission rules in settings.json. Python 3 standard library only.
+See README.md for the registry schema and safety notes.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import difflib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+DEFAULT_CONFIG = SCRIPT_DIR / "claude-tools.json"
+DEFAULT_SETTINGS = Path.home() / ".claude" / "settings.json"
+LOCAL_BIN = Path.home() / ".local" / "bin"
+LISTS = ("allow", "ask", "deny")
+BACKUP_KEEP = 5
+CHECK_TIMEOUT = 20
+RULE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*(\(.*\))?$")
+
+EXIT_OK, EXIT_FAIL, EXIT_USAGE = 0, 1, 2
+
+
+class FatalError(Exception):
+    """Stops the run before anything is written."""
+
+
+class UsageError(Exception):
+    """Bad tool name or arguments."""
+
+
+class ToolError(Exception):
+    """Fails one tool; other tools in the same run still proceed."""
+
+
+class Declined(Exception):
+    """The user answered no. Not counted as a failure."""
+
+
+# ---------------------------------------------------------------- JSON I/O
+
+
+def read_json(path: Path) -> tuple[str, Any]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise FatalError(f"cannot read {path}: {exc}") from exc
+    try:
+        return text, json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise FatalError(f"refusing to use {path}: invalid JSON ({exc})") from exc
+
+
+def to_json_text(data: Any) -> str:
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def registry_text(data: Any) -> str:
+    """Hand-editable layout: short lists and flat objects on one line, the rest expanded."""
+
+    def inline(value: Any) -> str | None:
+        if isinstance(value, dict):
+            if any(isinstance(v, (dict, list)) and v for v in value.values()):
+                return None
+            text = json.dumps(value, ensure_ascii=False)
+        elif isinstance(value, list):
+            if any(isinstance(v, dict) for v in value):
+                return None
+            text = json.dumps(value, ensure_ascii=False)
+        else:
+            return json.dumps(value, ensure_ascii=False)
+        return text if len(text) <= 100 else None
+
+    def render(value: Any, depth: int) -> str:
+        if isinstance(value, (dict, list)) and not value:
+            return "{}" if isinstance(value, dict) else "[]"
+        flat = inline(value)
+        if flat is not None:
+            return flat
+        pad = "  " * (depth + 1)
+        if isinstance(value, dict):
+            body = ",\n".join(f"{pad}{json.dumps(k)}: {render(v, depth + 1)}" for k, v in value.items())
+            return "{\n" + body + "\n" + "  " * depth + "}"
+        body = ",\n".join(f"{pad}{render(v, depth + 1)}" for v in value)
+        return "[\n" + body + "\n" + "  " * depth + "]"
+
+    return render(data, 0) + "\n"
+
+
+def atomic_write(path: Path, text: str) -> None:
+    """Write to a temp file in the same directory, then os.replace over the target."""
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(tmp)
+        raise
+
+
+def show_diff(old: str, new: str, label: str) -> None:
+    sys.stdout.writelines(
+        difflib.unified_diff(
+            old.splitlines(keepends=True),
+            new.splitlines(keepends=True),
+            fromfile=f"{label} (current)",
+            tofile=f"{label} (new)",
+        )
+    )
+
+
+# ---------------------------------------------------------------- registry
+
+
+def is_argv(value: Any) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(a, str) for a in value)
+
+
+def validate_registry(data: Any, path: Path) -> list[dict]:
+    if not isinstance(data, dict) or not isinstance(data.get("tools"), list):
+        raise FatalError(f'{path}: expected an object with a "tools" list')
+    names: set[str] = set()
+    for index, tool in enumerate(data["tools"]):
+        if not isinstance(tool, dict):
+            raise FatalError(f"{path}: tools[{index}] is not an object")
+        name = tool.get("name")
+        where = f"{path}: tool {name!r}"
+        for key, kind in (
+            ("name", str),
+            ("binary", str),
+            ("description", str),
+            ("enabled", bool),
+            ("install", list),
+            ("uninstall", list),
+            ("permissions", dict),
+        ):
+            if not isinstance(tool.get(key), kind):
+                raise FatalError(f"{where}: '{key}' must be a {kind.__name__}")
+        if name in names:
+            raise FatalError(f"{where}: duplicate name")
+        names.add(name)
+        if tool.get("check") is not None and not is_argv(tool["check"]):
+            raise FatalError(f"{where}: 'check' must be null or an argv list")
+        for key in ("install", "uninstall"):
+            if not all(is_argv(argv) for argv in tool[key]):
+                raise FatalError(f"{where}: '{key}' must be a list of argv lists")
+        symlink = tool.get("symlink")
+        if symlink is not None and not (
+            isinstance(symlink, dict)
+            and isinstance(symlink.get("name"), str)
+            and isinstance(symlink.get("target"), str)
+        ):
+            raise FatalError(f"{where}: 'symlink' must be null or {{name, target}}")
+        perms = tool["permissions"]
+        if set(perms) - set(LISTS):
+            raise FatalError(f"{where}: permissions may only have allow/ask/deny")
+        for lst in LISTS:
+            rules = perms.get(lst, [])
+            if not isinstance(rules, list) or not all(
+                isinstance(r, str) and RULE_RE.match(r) for r in rules
+            ):
+                raise FatalError(f'{where}: permissions.{lst} must hold rules like "Bash(tokei *)"')
+    return data["tools"]
+
+
+def state(tool: dict) -> dict:
+    """Script-owned bookkeeping stored on the tool (ownership of rules and symlink)."""
+    return tool.setdefault("state", {})
+
+
+def applied(tool: dict, lst: str) -> list[str]:
+    return tool.get("state", {}).get("applied", {}).get(lst, [])
+
+
+def record(tool: dict, lst: str, rule: str) -> None:
+    bucket = state(tool).setdefault("applied", {}).setdefault(lst, [])
+    if rule not in bucket:
+        bucket.append(rule)
+
+
+def forget(tool: dict, lst: str, rule: str) -> None:
+    bucket = tool.get("state", {}).get("applied", {}).get(lst, [])
+    if rule in bucket:
+        bucket.remove(rule)
+
+
+def all_rules(tool: dict) -> set[str]:
+    return {rule for lst in LISTS for rule in tool["permissions"].get(lst, [])}
+
+
+def prune_state(tools: list[dict]) -> None:
+    for tool in tools:
+        st = tool.get("state")
+        if st is None:
+            continue
+        owned = {lst: rules for lst, rules in st.get("applied", {}).items() if rules}
+        if owned:
+            st["applied"] = owned
+        else:
+            st.pop("applied", None)
+        if not st:
+            del tool["state"]
+
+
+def link_path(tool: dict) -> tuple[Path, str] | None:
+    spec = tool.get("symlink")
+    if not spec:
+        return None
+    return LOCAL_BIN / spec["name"], spec["target"]
+
+
+def link_state(tool: dict) -> str:
+    spec = link_path(tool)
+    if spec is None:
+        return "-"
+    link, target = spec
+    if link.is_symlink():
+        return "ok" if Path(os.readlink(link)).name == target else "foreign"
+    if link.exists():
+        return "exists"
+    return "missing" if tool["enabled"] else "-"
+
+
+# ---------------------------------------------------------------- context
+
+
+class Context:
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.dry_run: bool = args.dry_run
+        self.yes: bool = args.yes
+        self.no_install: bool = args.no_install
+        self.keep_installed: bool = args.keep_installed
+        self.config_path = Path(args.config).expanduser().resolve()
+        self.settings_path = Path(args.settings).expanduser().resolve()
+
+        self.reg_text, self.reg_data = read_json(self.config_path)
+        self.tools = validate_registry(self.reg_data, self.config_path)
+
+        self.set_text, settings = read_json(self.settings_path)
+        if not isinstance(settings, dict):
+            raise FatalError(f"{self.settings_path}: top level is not a JSON object")
+        self.settings: dict = settings
+        self.settings_dirty = False
+        self.touched: set[str] = set()
+        self.failures: list[str] = []
+
+    # settings.json permission helpers (all in memory until finish())
+
+    def perms(self, create: bool = False) -> dict:
+        block = self.settings.get("permissions")
+        if block is None:
+            if not create:
+                return {}
+            block = self.settings["permissions"] = {}
+            self.settings_dirty = True
+        if not isinstance(block, dict):
+            raise FatalError(f"{self.settings_path}: 'permissions' is not an object")
+        return block
+
+    def rules_in(self, lst: str) -> list:
+        items = self.perms().get(lst, [])
+        if not isinstance(items, list):
+            raise FatalError(f"{self.settings_path}: permissions.{lst} is not a list")
+        return items
+
+    def all_settings_rules(self) -> set[str]:
+        return {rule for lst in LISTS for rule in self.rules_in(lst)}
+
+    def locations(self, rule: str) -> list[str]:
+        return [lst for lst in LISTS if rule in self.rules_in(lst)]
+
+    def add_rule(self, lst: str, rule: str) -> None:
+        block = self.perms(create=True)
+        items = block.setdefault(lst, [])
+        if not isinstance(items, list):
+            raise FatalError(f"{self.settings_path}: permissions.{lst} is not a list")
+        items.append(rule)
+        self.touched.add(lst)
+        self.settings_dirty = True
+
+    def remove_rule(self, lst: str, rule: str) -> None:
+        items = self.rules_in(lst)
+        if rule in items:
+            items[:] = [x for x in items if x != rule]
+            self.touched.add(lst)
+            self.settings_dirty = True
+
+
+def find_tool(ctx: Context, token: str) -> dict:
+    for tool in ctx.tools:
+        aliases = {tool["name"], tool["binary"]}
+        if tool.get("symlink"):
+            aliases.add(tool["symlink"]["name"])
+        if token in aliases:
+            return tool
+    raise UsageError(f"unknown tool '{token}' (see `claude-tools list`)")
+
+
+def pick_tools(ctx: Context, tokens: list[str]) -> list[dict]:
+    picked: list[dict] = []
+    for token in tokens:
+        tool = find_tool(ctx, token)
+        if all(tool is not other for other in picked):
+            picked.append(tool)
+    return picked
+
+
+# ---------------------------------------------------------------- machine state
+
+
+def is_installed(tool: dict) -> bool:
+    if shutil.which(tool["binary"]) is None:
+        return False
+    check = tool.get("check")
+    if not check:
+        return True
+    try:
+        result = subprocess.run(
+            check,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=CHECK_TIMEOUT,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def show_commands(cmds: list[list[str]]) -> None:
+    for argv in cmds:
+        print(f"    $ {shlex.join(argv)}")
+
+
+def run_commands(ctx: Context, tool: dict, cmds: list[list[str]], why: str) -> None:
+    if ctx.dry_run:
+        print("    (dry run: not executed)")
+        return
+    for argv in cmds:
+        if shutil.which(argv[0]) is None:
+            raise ToolError(f"'{argv[0]}' not found on PATH, cannot {why}")
+    for argv in cmds:
+        rc = subprocess.run(argv, check=False).returncode
+        if rc != 0:
+            raise ToolError(f"`{shlex.join(argv)}` exited {rc} while {why}")
+
+
+def confirm(ctx: Context, question: str) -> None:
+    """Return if confirmed; raise Declined on 'no' or ToolError without a terminal."""
+    if ctx.yes:
+        return
+    if not sys.stdin.isatty():
+        raise ToolError("needs confirmation but there is no terminal; re-run with --yes")
+    if input(f"  {question} [y/N] ").strip().lower() not in ("y", "yes"):
+        raise Declined("declined")
+
+
+def ensure_installed(ctx: Context, tool: dict) -> str:
+    """Returns 'present', 'installed', 'would-install' or 'skipped'."""
+    if is_installed(tool):
+        print("  already installed")
+        return "present"
+    if ctx.no_install:
+        print("  not installed; --no-install, machine left alone")
+        return "skipped"
+    if not tool["install"]:
+        note = tool.get("install_note") or "it has no automatic install"
+        raise ToolError(f"not installed and {note}")
+    print("  not installed; install commands:")
+    show_commands(tool["install"])
+    if ctx.dry_run:
+        return "would-install"
+    confirm(ctx, f"Install {tool['name']}?")
+    run_commands(ctx, tool, tool["install"], "install")
+    if not is_installed(tool):
+        raise ToolError(
+            f"install finished but '{tool['binary']}' is not runnable (check PATH, e.g. ~/.cargo/bin)"
+        )
+    return "installed"
+
+
+def uninstall_tool(ctx: Context, tool: dict) -> None:
+    if not is_installed(tool):
+        print("  not installed; nothing to uninstall")
+        return
+    if not tool["uninstall"]:
+        print(f"  no automatic uninstall: {tool.get('install_note') or 'remove it manually'}")
+        return
+    print("  uninstall commands:")
+    show_commands(tool["uninstall"])
+    if not ctx.dry_run:
+        confirm(ctx, f"Uninstall {tool['name']}?")
+    run_commands(ctx, tool, tool["uninstall"], "uninstall")
+
+
+def ensure_link(ctx: Context, tool: dict, would_install: bool) -> None:
+    spec = link_path(tool)
+    if spec is None:
+        return
+    link, target = spec
+    source = shutil.which(target)
+    if source is None:
+        if ctx.dry_run or would_install:
+            print(f"  would link {link} -> {target} once installed")
+            return
+        raise ToolError(f"'{target}' is not on PATH, so {link} cannot be created")
+    if link.is_symlink():
+        current = os.readlink(link)
+        if current == source:
+            print(f"  link ok: {link}")
+            return
+        raise ToolError(f"{link} points at {current}; not overwriting")
+    if link.exists():
+        raise ToolError(f"{link} exists and is not a symlink; not overwriting")
+    if ctx.dry_run:
+        print(f"  would link {link} -> {source}")
+        return
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(source)
+    state(tool)["link"] = True
+    print(f"  linked {link} -> {source}")
+
+
+def remove_link(ctx: Context, tool: dict) -> None:
+    """Remove the symlink only if this script created it (state.link)."""
+    spec = link_path(tool)
+    if spec is None or not tool.get("state", {}).get("link"):
+        return
+    link, target = spec
+    if not link.is_symlink() or Path(os.readlink(link)).name != target:
+        print(f"  {link} is no longer our symlink; leaving it")
+        if not ctx.dry_run:
+            tool["state"].pop("link", None)
+        return
+    if ctx.dry_run:
+        print(f"  would remove {link}")
+        return
+    link.unlink()
+    tool["state"].pop("link", None)
+    print(f"  removed {link}")
+
+
+# ---------------------------------------------------------------- permissions
+
+
+def add_permissions(ctx: Context, tool: dict) -> None:
+    for lst in LISTS:
+        for rule in tool["permissions"].get(lst, []):
+            where = ctx.locations(rule)
+            if lst in where:
+                continue  # already present; not ours, so not recorded
+            if where:
+                print(f"  ! {lst}: {rule} skipped; identical rule already in {', '.join(where)}")
+                continue
+            ctx.add_rule(lst, rule)
+            record(tool, lst, rule)
+            print(f"  + {lst}: {rule}")
+
+
+def remove_permissions(ctx: Context, tool: dict, others: list[dict]) -> None:
+    """Remove only rules this script added. Rules still needed by an enabled tool move to it."""
+    for lst in LISTS:
+        for rule in list(applied(tool, lst)):
+            holders = [other for other in others if rule in all_rules(other)]
+            if holders:
+                record(holders[0], lst, rule)
+                print(f"  = {lst}: {rule} kept (still needed by {holders[0]['name']})")
+            else:
+                ctx.remove_rule(lst, rule)
+                print(f"  - {lst}: {rule}")
+            forget(tool, lst, rule)
+
+
+# ---------------------------------------------------------------- operations
+
+
+def enable_tool(ctx: Context, tool: dict) -> None:
+    status = ensure_installed(ctx, tool)
+    if not ctx.no_install:  # --no-install never touches the machine, links included
+        ensure_link(ctx, tool, would_install=(status == "would-install"))
+    add_permissions(ctx, tool)
+    tool["enabled"] = True
+
+
+def disable_tool(ctx: Context, tool: dict, uninstall: bool) -> None:
+    others = [o for o in ctx.tools if o["enabled"] and o is not tool]
+    remove_permissions(ctx, tool, others)
+    tool["enabled"] = False
+    if ctx.no_install:
+        print("  --no-install: machine left alone")
+        return
+    try:
+        remove_link(ctx, tool)
+        if not uninstall:
+            return
+        if ctx.keep_installed:
+            print("  --keep-installed: left installed")
+            return
+        uninstall_tool(ctx, tool)
+    except ToolError as exc:
+        raise ToolError(f"{exc} (permissions and enabled flag were already updated)") from None
+
+
+def run_for_tool(ctx: Context, tool: dict, action: Callable[[], None]) -> None:
+    print(f"\n== {tool['name']}")
+    try:
+        action()
+    except Declined as exc:
+        print(f"  skipped: {exc}")
+    except (ToolError, OSError) as exc:
+        print(f"  FAILED: {exc}")
+        ctx.failures.append(f"{tool['name']}: {exc}")
+
+
+def cmd_enable(ctx: Context, tokens: list[str]) -> None:
+    for tool in pick_tools(ctx, tokens):
+        run_for_tool(ctx, tool, lambda t=tool: enable_tool(ctx, t))
+
+
+def cmd_disable(ctx: Context, tokens: list[str]) -> None:
+    for tool in pick_tools(ctx, tokens):
+        run_for_tool(ctx, tool, lambda t=tool: disable_tool(ctx, t, uninstall=True))
+
+
+def cmd_sync(ctx: Context) -> None:
+    for tool in ctx.tools:
+        if tool["enabled"]:
+            run_for_tool(ctx, tool, lambda t=tool: enable_tool(ctx, t))
+        elif tool.get("state"):
+            # Never uninstalls during sync; use `disable` for that.
+            run_for_tool(ctx, tool, lambda t=tool: disable_tool(ctx, t, uninstall=False))
+
+
+def print_table(rows: list[tuple]) -> None:
+    widths = [max(len(str(row[i])) for row in rows) for i in range(len(rows[0]))]
+    for row in rows:
+        print("  ".join(str(cell).ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip())
+
+
+def cmd_list(ctx: Context) -> int:
+    present_rules = ctx.all_settings_rules()
+    rows: list[tuple] = [("TOOL", "INSTALLED", "ENABLED", "PERMS", "LINK")]
+    for tool in ctx.tools:
+        perms = [r for lst in LISTS for r in tool["permissions"].get(lst, [])]
+        found = sum(1 for r in perms if r in present_rules)
+        rows.append(
+            (
+                tool["name"],
+                "yes" if is_installed(tool) else "no",
+                "yes" if tool["enabled"] else "no",
+                f"{found}/{len(perms)}",
+                link_state(tool),
+            )
+        )
+    print_table(rows)
+    print("\nPERMS: registry rules present in settings.json (any list). LINK: ~/.local/bin symlink state.")
+    return EXIT_OK
+
+
+def cmd_status(ctx: Context) -> int:
+    present_rules = ctx.all_settings_rules()
+    drift = 0
+    for tool in ctx.tools:
+        issues: list[str] = []
+        if tool["enabled"]:
+            if not is_installed(tool):
+                issues.append("not installed")
+            missing = [
+                r
+                for lst in LISTS
+                for r in tool["permissions"].get(lst, [])
+                if r not in present_rules
+            ]
+            if missing:
+                issues.append(f"missing permissions: {', '.join(missing)}")
+            if link_path(tool) and link_state(tool) != "ok":
+                issues.append(f"symlink is {link_state(tool)}")
+        else:
+            leftover = [r for lst in LISTS for r in applied(tool, lst) if r in present_rules]
+            if leftover:
+                issues.append(f"script-added permissions still present: {', '.join(leftover)}")
+            if tool.get("state", {}).get("link"):
+                issues.append("script-created symlink still present")
+        label = "enabled" if tool["enabled"] else "disabled"
+        if issues:
+            drift += 1
+            print(f"DRIFT  {tool['name']} ({label}): {'; '.join(issues)}")
+        else:
+            print(f"ok     {tool['name']} ({label})")
+    print(f"\n{drift} tool(s) out of sync" if drift else "\nAll tools match the registry.")
+    return EXIT_FAIL if drift else EXIT_OK
+
+
+def write_settings(ctx: Context, text: str) -> None:
+    path = ctx.settings_path
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    backup = path.with_name(f"{path.name}.bak.{stamp}")
+    shutil.copy2(path, backup)
+    atomic_write(path, text)
+    backups = sorted(path.parent.glob(f"{path.name}.bak.*"))
+    for stale in backups[:-BACKUP_KEEP]:
+        stale.unlink()
+    print(f"settings.json written; backup: {backup.name}")
+
+
+def dedupe_in_place(items: list) -> None:
+    seen: set = set()
+    kept = []
+    for item in items:
+        if item not in seen:
+            seen.add(item)
+            kept.append(item)
+    items[:] = kept
+
+
+def finish(ctx: Context) -> int:
+    """Write settings and registry (or just show diffs in dry-run)."""
+    prune_state(ctx.tools)
+    try:
+        if ctx.settings_dirty:
+            for lst in sorted(ctx.touched):
+                dedupe_in_place(ctx.rules_in(lst))
+            new_settings = to_json_text(ctx.settings)
+            print()
+            show_diff(ctx.set_text, new_settings, str(ctx.settings_path))
+            if ctx.dry_run:
+                print("(dry run: settings.json not written)")
+            else:
+                write_settings(ctx, new_settings)
+        else:
+            print("\nsettings.json: no change")
+
+        new_registry = registry_text(ctx.reg_data)
+        if new_registry != ctx.reg_text:
+            print()
+            show_diff(ctx.reg_text, new_registry, str(ctx.config_path))
+            if ctx.dry_run:
+                print("(dry run: registry not written)")
+            else:
+                atomic_write(ctx.config_path, new_registry)
+                print("registry written")
+        else:
+            print("registry: no change")
+    except (FatalError, OSError) as exc:
+        print(
+            f"error: {exc}. Some changes may be partial; run `claude-tools status`.",
+            file=sys.stderr,
+        )
+        return EXIT_FAIL
+
+    for failure in ctx.failures:
+        print(f"failed: {failure}", file=sys.stderr)
+    if ctx.failures:
+        print(f"{len(ctx.failures)} tool(s) failed; see above.", file=sys.stderr)
+    return EXIT_FAIL if ctx.failures else EXIT_OK
+
+
+# ---------------------------------------------------------------- CLI
+
+
+def build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--config", type=Path, default=DEFAULT_CONFIG, metavar="PATH",
+        help="registry JSON (default: claude-tools.json next to this script)",
+    )
+    common.add_argument(
+        "--settings", type=Path, default=DEFAULT_SETTINGS, metavar="PATH",
+        help="Claude settings.json (default: ~/.claude/settings.json)",
+    )
+    common.add_argument(
+        "--dry-run", action="store_true",
+        help="print the plan, commands and diffs; change nothing",
+    )
+    common.add_argument(
+        "--yes", "-y", action="store_true",
+        help="do not ask before installing or uninstalling",
+    )
+    common.add_argument(
+        "--no-install", action="store_true",
+        help="touch only permissions and the enabled flag; never install, link or uninstall",
+    )
+    common.add_argument(
+        "--keep-installed", action="store_true",
+        help="disable: remove permissions but leave the tool installed",
+    )
+
+    parser = argparse.ArgumentParser(
+        prog="claude-tools",
+        description="Enable or disable CLI tools for Claude Code, driven by a JSON registry.",
+        epilog="Flags go after the command, e.g. `claude-tools enable tokei --dry-run`.",
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
+    sub.add_parser("list", parents=[common], help="show install, enabled and permission state")
+    sub.add_parser("status", parents=[common], help="exit 1 if machine or settings drift from the registry")
+    p = sub.add_parser("enable", parents=[common], help="install if needed, link, add permissions")
+    p.add_argument("tools", nargs="+", metavar="TOOL")
+    p = sub.add_parser("disable", parents=[common], help="remove script-added permissions, uninstall")
+    p.add_argument("tools", nargs="+", metavar="TOOL")
+    sub.add_parser("sync", parents=[common], help="apply the registry's enabled flags (never uninstalls)")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        ctx = Context(args)
+        if args.cmd == "list":
+            return cmd_list(ctx)
+        if args.cmd == "status":
+            return cmd_status(ctx)
+        if args.cmd == "enable":
+            pick_tools(ctx, args.tools)  # validate names before changing anything
+            cmd_enable(ctx, args.tools)
+        elif args.cmd == "disable":
+            pick_tools(ctx, args.tools)
+            cmd_disable(ctx, args.tools)
+        elif args.cmd == "sync":
+            cmd_sync(ctx)
+        return finish(ctx)
+    except UsageError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except FatalError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_FAIL
+    except KeyboardInterrupt:
+        print("\ninterrupted; nothing further written. Run `claude-tools status`.", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

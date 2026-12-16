@@ -1,0 +1,795 @@
+{
+  "version": 1,
+  "tools": [
+    {
+      "name": "ripgrep",
+      "binary": "rg",
+      "check": [
+        "rg",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Fast recursive regex search.",
+      "rationale": "Read-only. --pre runs an arbitrary preprocessor command, so it is denied.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "ripgrep"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "ripgrep"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(rg *)"
+        ],
+        "ask": [],
+        "deny": [
+          "Bash(rg *--pre*)"
+        ]
+      }
+    },
+    {
+      "name": "fd",
+      "binary": "fdfind",
+      "check": [
+        "fdfind",
+        "--version"
+      ],
+      "symlink": {
+        "name": "fd",
+        "target": "fdfind"
+      },
+      "description": "Fast file finder (Ubuntu ships it as fdfind).",
+      "rationale": "-x/-X/--exec run a command per match, so plain use is ask and exec forms are denied.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "fd-find"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "fd-find"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(fd *)",
+          "Bash(fdfind *)"
+        ],
+        "deny": [
+          "Bash(fd *-x*)",
+          "Bash(fd *-X*)",
+          "Bash(fd *--exec*)",
+          "Bash(fdfind *-x*)",
+          "Bash(fdfind *-X*)",
+          "Bash(fdfind *--exec*)"
+        ]
+      }
+    },
+    {
+      "name": "bat",
+      "binary": "batcat",
+      "check": [
+        "batcat",
+        "--version"
+      ],
+      "symlink": {
+        "name": "bat",
+        "target": "batcat"
+      },
+      "description": "cat with syntax highlighting (Ubuntu ships it as batcat).",
+      "rationale": "--pager runs an external command, so it is denied; other use is ask.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "bat"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "bat"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(bat *)",
+          "Bash(batcat *)"
+        ],
+        "deny": [
+          "Bash(bat *--pager*)",
+          "Bash(batcat *--pager*)"
+        ]
+      }
+    },
+    {
+      "name": "jq",
+      "binary": "jq",
+      "check": [
+        "jq",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "JSON processor.",
+      "rationale": "Read-only filter; writes nothing.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "jq"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "jq"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(jq *)"
+        ],
+        "ask": [],
+        "deny": []
+      }
+    },
+    {
+      "name": "yq",
+      "binary": "yq",
+      "check": [
+        "yq",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "YAML/JSON processor (Python jq-wrapper yq 3.x, already installed; jq-style filters).",
+      "rationale": "Read-only unless -i, which is denied.",
+      "install": [],
+      "install_note": "Already installed (apt/pip Python yq). Not mikefarah yq; do not mix syntaxes.",
+      "uninstall": [],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(yq *)"
+        ],
+        "ask": [],
+        "deny": [
+          "Bash(yq *-i *)",
+          "Bash(yq *-i)",
+          "Bash(yq *--inplace*)"
+        ]
+      }
+    },
+    {
+      "name": "tree",
+      "binary": "tree",
+      "check": [
+        "tree",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Directory tree listing.",
+      "rationale": "Read-only listing. -o writes to a file and -R writes 00Tree.html files, so both are denied.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "tree"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "tree"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(tree *)",
+          "Bash(tree)"
+        ],
+        "ask": [],
+        "deny": [
+          "Bash(tree *-o*)",
+          "Bash(tree *-R*)"
+        ]
+      }
+    },
+    {
+      "name": "fzf",
+      "binary": "fzf",
+      "check": [
+        "fzf",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Interactive fuzzy finder.",
+      "rationale": "Interactive; --bind execute/become can run commands, so those forms are denied.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "fzf"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "fzf"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(fzf *)"
+        ],
+        "deny": [
+          "Bash(fzf *execute*)",
+          "Bash(fzf *become*)"
+        ]
+      }
+    },
+    {
+      "name": "shellcheck",
+      "binary": "shellcheck",
+      "check": [
+        "shellcheck",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Shell script linter.",
+      "rationale": "Read-only lint.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "shellcheck"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "shellcheck"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(shellcheck *)"
+        ],
+        "ask": [],
+        "deny": []
+      }
+    },
+    {
+      "name": "shfmt",
+      "binary": "shfmt",
+      "check": [
+        "shfmt",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Shell script formatter.",
+      "rationale": "-w rewrites files in place, so this is ask only, never allow.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "shfmt"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "shfmt"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(shfmt *)"
+        ],
+        "deny": []
+      }
+    },
+    {
+      "name": "ast-grep",
+      "binary": "ast-grep",
+      "check": [
+        "ast-grep",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Structural code search and rewrite.",
+      "rationale": "run/scan are allowed; -U/--update-all rewrites files, so it is denied. Mirrors the existing user settings.",
+      "install": [
+        [
+          "uv",
+          "tool",
+          "install",
+          "ast-grep-cli"
+        ]
+      ],
+      "uninstall": [
+        [
+          "uv",
+          "tool",
+          "uninstall",
+          "ast-grep-cli"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(ast-grep --version)",
+          "Bash(ast-grep run *)",
+          "Bash(ast-grep scan *)",
+          "Bash(ast-grep scan)"
+        ],
+        "ask": [],
+        "deny": [
+          "Bash(ast-grep * -U *)",
+          "Bash(ast-grep * -U*)",
+          "Bash(ast-grep * --update-all *)",
+          "Bash(ast-grep * --update-all*)"
+        ]
+      },
+      "install_note": "Installed via uv tool (provides ast-grep and sg)."
+    },
+    {
+      "name": "git-delta",
+      "binary": "delta",
+      "check": [
+        "delta",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Syntax-highlighting diff pager.",
+      "rationale": "Acts as a pager, which can spawn commands, so ask only.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "git-delta"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "git-delta"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(delta *)"
+        ],
+        "deny": []
+      }
+    },
+    {
+      "name": "tokei",
+      "binary": "tokei",
+      "check": [
+        "tokei",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Lines-of-code counter.",
+      "rationale": "Read-only count.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "tokei"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "tokei"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(tokei *)"
+        ],
+        "ask": [],
+        "deny": []
+      }
+    },
+    {
+      "name": "difftastic",
+      "binary": "difft",
+      "check": [
+        "difft",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Structural diff tool.",
+      "rationale": "Read-only diff output.",
+      "install": [
+        [
+          "cargo",
+          "install",
+          "--locked",
+          "difftastic"
+        ]
+      ],
+      "uninstall": [
+        [
+          "cargo",
+          "uninstall",
+          "difftastic"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(difft *)"
+        ],
+        "ask": [],
+        "deny": []
+      },
+      "install_note": "Not in apt. Needs Rust (rustup). Or download a release binary from GitHub into ~/.local/bin."
+    },
+    {
+      "name": "universal-ctags",
+      "binary": "ctags",
+      "check": [
+        "ctags",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Source tag generator.",
+      "rationale": "-f and other flags write tag files, so every use is ask. Read-only modes could be allowed later if needed.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "universal-ctags"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "universal-ctags"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(ctags *)"
+        ],
+        "deny": []
+      }
+    },
+    {
+      "name": "dust",
+      "binary": "dust",
+      "check": [
+        "dust",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Disk usage tree.",
+      "rationale": "Read-only.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "du-dust"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "du-dust"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(dust *)"
+        ],
+        "ask": [],
+        "deny": []
+      }
+    },
+    {
+      "name": "duf",
+      "binary": "duf",
+      "check": [
+        "duf",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Disk usage and mount overview.",
+      "rationale": "Read-only.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "duf"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "duf"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(duf *)"
+        ],
+        "ask": [],
+        "deny": []
+      }
+    },
+    {
+      "name": "sd",
+      "binary": "sd",
+      "check": [
+        "sd",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Find-and-replace CLI.",
+      "rationale": "Rewrites files in place when given a file path, so ask only, never allow.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "sd"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "sd"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(sd *)"
+        ],
+        "deny": []
+      }
+    },
+    {
+      "name": "gron",
+      "binary": "gron",
+      "check": null,
+      "symlink": null,
+      "description": "Flattens JSON into greppable assignments.",
+      "rationale": "Read-only. It can also fetch URLs given as arguments.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "gron"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "gron"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [
+          "Bash(gron *)"
+        ],
+        "ask": [],
+        "deny": []
+      }
+    },
+    {
+      "name": "hyperfine",
+      "binary": "hyperfine",
+      "check": [
+        "hyperfine",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Command-line benchmarking.",
+      "rationale": "Runs the commands it is given and --export-* writes files, so ask only.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "hyperfine"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "hyperfine"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(hyperfine *)"
+        ],
+        "deny": []
+      }
+    },
+    {
+      "name": "watchexec",
+      "binary": "watchexec",
+      "check": [
+        "watchexec",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Re-run a command when files change.",
+      "rationale": "Executes arbitrary commands, so ask only.",
+      "install": [
+        [
+          "cargo",
+          "install",
+          "--locked",
+          "watchexec-cli"
+        ]
+      ],
+      "uninstall": [
+        [
+          "cargo",
+          "uninstall",
+          "watchexec-cli"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(watchexec *)"
+        ],
+        "deny": []
+      },
+      "install_note": "Not in apt. Needs Rust (rustup), or download a release binary from GitHub into ~/.local/bin."
+    },
+    {
+      "name": "entr",
+      "binary": "entr",
+      "check": null,
+      "symlink": null,
+      "description": "Run a command when listed files change.",
+      "rationale": "Executes arbitrary commands, so ask only.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "entr"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "entr"
+        ]
+      ],
+      "enabled": true,
+      "permissions": {
+        "allow": [],
+        "ask": [
+          "Bash(entr *)"
+        ],
+        "deny": []
+      }
+    }
+  ]
+}

@@ -504,7 +504,10 @@
         "ask": [],
         "deny": []
       },
-      "install_note": "Not in apt. Needs Rust (rustup). Or download a release binary from GitHub into ~/.local/bin."
+      "install_note": "Not in apt. Installed with cargo (auto-installed as a dependency).",
+      "requires": [
+        "cargo"
+      ]
     },
     {
       "name": "universal-ctags",
@@ -758,7 +761,110 @@
         ],
         "deny": []
       },
-      "install_note": "Not in apt. Needs Rust (rustup), or download a release binary from GitHub into ~/.local/bin."
+      "install_note": "Not in apt. Installed with cargo (auto-installed as a dependency).",
+      "requires": [
+        "cargo"
+      ]
+    },
+    {
+      "name": "cargo",
+      "binary": "cargo",
+      "check": [
+        "cargo",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Rust package manager and build tool (Ubuntu apt package).",
+      "rationale": "cargo install and build run arbitrary build-script code, so those ask. Publishing is denied. Conflicts with the apt rustup package; auto-installed when difftastic or watchexec is enabled.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "cargo"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "cargo"
+        ]
+      ],
+      "enabled": true,
+      "conflicts": [
+        "rustup"
+      ],
+      "permissions": {
+        "allow": [
+          "Bash(cargo --version)"
+        ],
+        "ask": [
+          "Bash(cargo install *)",
+          "Bash(cargo build*)",
+          "Bash(cargo run*)"
+        ],
+        "deny": [
+          "Bash(cargo publish*)",
+          "Bash(cargo login*)",
+          "Bash(cargo owner*)",
+          "Bash(cargo yank*)"
+        ]
+      }
+    },
+    {
+      "name": "rustup",
+      "binary": "rustup",
+      "check": [
+        "rustup",
+        "--version"
+      ],
+      "symlink": null,
+      "description": "Rust toolchain manager (Ubuntu apt package). Alternative to the apt cargo package.",
+      "rationale": "Downloads toolchains, so toolchain changes ask. Conflicts with apt cargo/rustc: enable one or the other.",
+      "install": [
+        [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "rustup"
+        ],
+        [
+          "rustup",
+          "default",
+          "stable"
+        ]
+      ],
+      "uninstall": [
+        [
+          "sudo",
+          "apt-get",
+          "remove",
+          "-y",
+          "rustup"
+        ]
+      ],
+      "enabled": false,
+      "conflicts": [
+        "cargo"
+      ],
+      "permissions": {
+        "allow": [
+          "Bash(rustup --version)",
+          "Bash(rustup show*)"
+        ],
+        "ask": [
+          "Bash(rustup toolchain *)",
+          "Bash(rustup default *)",
+          "Bash(rustup update*)",
+          "Bash(rustup self *)"
+        ],
+        "deny": []
+      }
     },
     {
       "name": "entr",

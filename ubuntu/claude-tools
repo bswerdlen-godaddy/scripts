@@ -181,6 +181,31 @@ def validate_registry(data: Any, path: Path) -> list[dict]:
                 isinstance(r, str) and RULE_RE.match(r) for r in rules
             ):
                 raise FatalError(f'{where}: permissions.{lst} must hold rules like "Bash(tokei *)"')
+        for key in ("requires", "conflicts"):
+            value = tool.get(key, [])
+            if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+                raise FatalError(f"{where}: '{key}' must be a list of tool names")
+    by_name = {t["name"]: t for t in data["tools"]}
+    for tool in data["tools"]:
+        for key in ("requires", "conflicts"):
+            for ref in tool.get(key, []):
+                if ref not in by_name:
+                    raise FatalError(f"{path}: tool {tool['name']!r}: {key} names unknown tool {ref!r}")
+                if ref == tool["name"]:
+                    raise FatalError(f"{path}: tool {tool['name']!r} cannot list itself in {key}")
+    done: set[str] = set()
+
+    def visit(name: str, trail: list[str]) -> None:
+        if name in trail:
+            raise FatalError(f"{path}: requires cycle: {' -> '.join(trail[trail.index(name):] + [name])}")
+        if name in done:
+            return
+        for ref in by_name[name].get("requires", []):
+            visit(ref, trail + [name])
+        done.add(name)
+
+    for name in by_name:
+        visit(name, [])
     return data["tools"]
 
 
@@ -387,6 +412,11 @@ def ensure_installed(ctx: Context, tool: dict) -> str:
     if not tool["install"]:
         note = tool.get("install_note") or "it has no automatic install"
         raise ToolError(f"not installed and {note}")
+    for other in tool.get("conflicts", []):
+        if is_installed(find_tool(ctx, other)):
+            raise ToolError(
+                f"conflicts with installed '{other}'; uninstall it first (`claude-tools disable {other}`)"
+            )
     print("  not installed; install commands:")
     show_commands(tool["install"])
     if ctx.dry_run:
@@ -495,7 +525,26 @@ def remove_permissions(ctx: Context, tool: dict, others: list[dict]) -> None:
 # ---------------------------------------------------------------- operations
 
 
+def ensure_dependencies(ctx: Context, tool: dict) -> None:
+    """Install anything in tool['requires'] that is missing. Dependencies are only
+    installed: their enabled flag and permissions are left alone."""
+    for name in tool.get("requires", []):
+        dep = find_tool(ctx, name)
+        if is_installed(dep):
+            continue
+        print(f"  requires {name}, which is missing")
+        if ctx.no_install:
+            print("  --no-install: dependency not installed")
+            continue
+        ensure_dependencies(ctx, dep)
+        print(f"  -- {name} (dependency)")
+        status = ensure_installed(ctx, dep)
+        ensure_link(ctx, dep, would_install=(status == "would-install"))
+        print(f"  -- {tool['name']}")
+
+
 def enable_tool(ctx: Context, tool: dict) -> None:
+    ensure_dependencies(ctx, tool)
     status = ensure_installed(ctx, tool)
     if not ctx.no_install:  # --no-install never touches the machine, links included
         ensure_link(ctx, tool, would_install=(status == "would-install"))

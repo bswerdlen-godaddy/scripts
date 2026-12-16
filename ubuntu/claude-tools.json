@@ -461,7 +461,13 @@
       },
       "state": {
         "applied": {
-          "allow": ["Bash(cargo --version)"]
+          "allow": ["Bash(cargo --version)", "Bash(rustup --version)", "Bash(rustup show*)"],
+          "ask": [
+            "Bash(rustup toolchain *)",
+            "Bash(rustup default *)",
+            "Bash(rustup update*)",
+            "Bash(rustup self *)"
+          ]
         }
       }
     },

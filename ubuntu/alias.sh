@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 
 # Absolute path to the directory containing this script
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+if [ -n "${BASH_VERSION:-}" ]; then
+  SCRIPT_DIR="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
+else
+  SCRIPT_DIR="${${(%):-%x}:A:h}"   # zsh: path of the file being sourced
+fi
 
 alias ccu='npx --yes ccusage@latest claude'
 

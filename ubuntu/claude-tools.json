@@ -4,80 +4,32 @@
     {
       "name": "ripgrep",
       "binary": "rg",
-      "check": [
-        "rg",
-        "--version"
-      ],
+      "check": ["rg", "--version"],
       "symlink": null,
       "description": "Fast recursive regex search.",
       "rationale": "Read-only. --pre runs an arbitrary preprocessor command, so it is denied.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "ripgrep"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "ripgrep"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "ripgrep"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "ripgrep"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(rg *)"
-        ],
+        "allow": ["Bash(rg *)"],
         "ask": [],
-        "deny": [
-          "Bash(rg *--pre*)"
-        ]
+        "deny": ["Bash(rg *--pre*)"]
       }
     },
     {
       "name": "fd",
       "binary": "fdfind",
-      "check": [
-        "fdfind",
-        "--version"
-      ],
-      "symlink": {
-        "name": "fd",
-        "target": "fdfind"
-      },
+      "check": ["fdfind", "--version"],
+      "symlink": {"name": "fd", "target": "fdfind"},
       "description": "Fast file finder (Ubuntu ships it as fdfind).",
       "rationale": "-x/-X/--exec run a command per match, so plain use is ask and exec forms are denied.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "fd-find"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "fd-find"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "fd-find"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "fd-find"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(fd *)",
-          "Bash(fdfind *)"
-        ],
+        "ask": ["Bash(fd *)", "Bash(fdfind *)"],
         "deny": [
           "Bash(fd *-x*)",
           "Bash(fd *-X*)",
@@ -89,10 +41,7 @@
       },
       "state": {
         "applied": {
-          "ask": [
-            "Bash(fd *)",
-            "Bash(fdfind *)"
-          ],
+          "ask": ["Bash(fd *)", "Bash(fdfind *)"],
           "deny": [
             "Bash(fd *-x*)",
             "Bash(fd *-X*)",
@@ -107,92 +56,37 @@
     {
       "name": "bat",
       "binary": "batcat",
-      "check": [
-        "batcat",
-        "--version"
-      ],
-      "symlink": {
-        "name": "bat",
-        "target": "batcat"
-      },
+      "check": ["batcat", "--version"],
+      "symlink": {"name": "bat", "target": "batcat"},
       "description": "cat with syntax highlighting (Ubuntu ships it as batcat).",
       "rationale": "--pager runs an external command, so it is denied; other use is ask.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "bat"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "bat"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "bat"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "bat"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(bat *)",
-          "Bash(batcat *)"
-        ],
-        "deny": [
-          "Bash(bat *--pager*)",
-          "Bash(batcat *--pager*)"
-        ]
+        "ask": ["Bash(bat *)", "Bash(batcat *)"],
+        "deny": ["Bash(bat *--pager*)", "Bash(batcat *--pager*)"]
       },
       "state": {
         "applied": {
-          "ask": [
-            "Bash(bat *)",
-            "Bash(batcat *)"
-          ],
-          "deny": [
-            "Bash(bat *--pager*)",
-            "Bash(batcat *--pager*)"
-          ]
+          "ask": ["Bash(bat *)", "Bash(batcat *)"],
+          "deny": ["Bash(bat *--pager*)", "Bash(batcat *--pager*)"]
         }
       }
     },
     {
       "name": "jq",
       "binary": "jq",
-      "check": [
-        "jq",
-        "--version"
-      ],
+      "check": ["jq", "--version"],
       "symlink": null,
       "description": "JSON processor.",
       "rationale": "Read-only filter; writes nothing.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "jq"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "jq"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "jq"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "jq"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(jq *)"
-        ],
+        "allow": ["Bash(jq *)"],
         "ask": [],
         "deny": []
       }
@@ -200,10 +94,7 @@
     {
       "name": "yq",
       "binary": "yq",
-      "check": [
-        "yq",
-        "--version"
-      ],
+      "check": ["yq", "--version"],
       "symlink": null,
       "description": "YAML/JSON processor (Python jq-wrapper yq 3.x, already installed; jq-style filters).",
       "rationale": "Read-only unless -i, which is denied.",
@@ -212,169 +103,73 @@
       "uninstall": [],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(yq *)"
-        ],
-        "ask": [
-          "Bash(yq * -*i*)"
-        ],
-        "deny": [
-          "Bash(yq *-i *)",
-          "Bash(yq *-i)",
-          "Bash(yq *--inplace*)",
-          "Bash(yq *--in-place*)"
-        ]
+        "allow": ["Bash(yq *)"],
+        "ask": ["Bash(yq * -*i*)"],
+        "deny": ["Bash(yq *-i *)", "Bash(yq *-i)", "Bash(yq *--inplace*)", "Bash(yq *--in-place*)"]
       },
       "state": {
         "applied": {
-          "allow": [
-            "Bash(yq *)"
-          ],
-          "ask": [
-            "Bash(yq * -*i*)"
-          ],
-          "deny": [
-            "Bash(yq *-i *)",
-            "Bash(yq *-i)",
-            "Bash(yq *--inplace*)",
-            "Bash(yq *--in-place*)"
-          ]
+          "allow": ["Bash(yq *)"],
+          "ask": ["Bash(yq * -*i*)"],
+          "deny": ["Bash(yq *-i *)", "Bash(yq *-i)", "Bash(yq *--inplace*)", "Bash(yq *--in-place*)"]
         }
       }
     },
     {
       "name": "tree",
       "binary": "tree",
-      "check": [
-        "tree",
-        "--version"
-      ],
+      "check": ["tree", "--version"],
       "symlink": null,
       "description": "Directory tree listing.",
       "rationale": "Read-only listing. -o writes to a file and -R writes 00Tree.html files, so both are denied.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "tree"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "tree"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "tree"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "tree"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(tree *)",
-          "Bash(tree)"
-        ],
+        "allow": ["Bash(tree *)", "Bash(tree)"],
         "ask": [],
-        "deny": [
-          "Bash(tree *-o*)",
-          "Bash(tree *-R*)"
-        ]
+        "deny": ["Bash(tree *-o*)", "Bash(tree *-R*)"]
       },
       "state": {
         "applied": {
-          "deny": [
-            "Bash(tree *-o*)",
-            "Bash(tree *-R*)"
-          ]
+          "deny": ["Bash(tree *-o*)", "Bash(tree *-R*)"]
         }
       }
     },
     {
       "name": "fzf",
       "binary": "fzf",
-      "check": [
-        "fzf",
-        "--version"
-      ],
+      "check": ["fzf", "--version"],
       "symlink": null,
       "description": "Interactive fuzzy finder.",
       "rationale": "Interactive; --bind execute/become can run commands, so those forms are denied.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "fzf"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "fzf"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "fzf"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "fzf"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(fzf *)"
-        ],
-        "deny": [
-          "Bash(fzf *execute*)",
-          "Bash(fzf *become*)"
-        ]
+        "ask": ["Bash(fzf *)"],
+        "deny": ["Bash(fzf *execute*)", "Bash(fzf *become*)"]
       },
       "state": {
         "applied": {
-          "ask": [
-            "Bash(fzf *)"
-          ],
-          "deny": [
-            "Bash(fzf *execute*)",
-            "Bash(fzf *become*)"
-          ]
+          "ask": ["Bash(fzf *)"],
+          "deny": ["Bash(fzf *execute*)", "Bash(fzf *become*)"]
         }
       }
     },
     {
       "name": "shellcheck",
       "binary": "shellcheck",
-      "check": [
-        "shellcheck",
-        "--version"
-      ],
+      "check": ["shellcheck", "--version"],
       "symlink": null,
       "description": "Shell script linter.",
       "rationale": "Read-only lint.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "shellcheck"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "shellcheck"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "shellcheck"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "shellcheck"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(shellcheck *)"
-        ],
+        "allow": ["Bash(shellcheck *)"],
         "ask": [],
         "deny": []
       }
@@ -382,81 +177,36 @@
     {
       "name": "shfmt",
       "binary": "shfmt",
-      "check": [
-        "shfmt",
-        "--version"
-      ],
+      "check": ["shfmt", "--version"],
       "symlink": null,
       "description": "Shell script formatter.",
       "rationale": "-w rewrites files in place, so this is ask only, never allow.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "shfmt"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "shfmt"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "shfmt"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "shfmt"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(shfmt *)"
-        ],
+        "ask": ["Bash(shfmt *)"],
         "deny": []
       },
       "state": {
         "applied": {
-          "ask": [
-            "Bash(shfmt *)"
-          ]
+          "ask": ["Bash(shfmt *)"]
         }
       }
     },
     {
       "name": "ast-grep",
       "binary": "ast-grep",
-      "check": [
-        "ast-grep",
-        "--version"
-      ],
+      "check": ["ast-grep", "--version"],
       "symlink": null,
       "description": "Structural code search and rewrite.",
       "rationale": "run/scan are allowed; -U/--update-all rewrites files, so it is denied. Mirrors the existing user settings.",
-      "install": [
-        [
-          "uv",
-          "tool",
-          "install",
-          "ast-grep-cli"
-        ]
-      ],
-      "uninstall": [
-        [
-          "uv",
-          "tool",
-          "uninstall",
-          "ast-grep-cli"
-        ]
-      ],
+      "install": [["uv", "tool", "install", "ast-grep-cli"]],
+      "uninstall": [["uv", "tool", "uninstall", "ast-grep-cli"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(ast-grep --version)",
-          "Bash(ast-grep run *)",
-          "Bash(ast-grep scan *)",
-          "Bash(ast-grep scan)"
-        ],
+        "allow": ["Bash(ast-grep --version)", "Bash(ast-grep run *)", "Bash(ast-grep scan *)", "Bash(ast-grep scan)"],
         "ask": [],
         "deny": [
           "Bash(ast-grep * -U *)",
@@ -470,302 +220,144 @@
     {
       "name": "git-delta",
       "binary": "delta",
-      "check": [
-        "delta",
-        "--version"
-      ],
+      "check": ["delta", "--version"],
       "symlink": null,
       "description": "Syntax-highlighting diff pager.",
       "rationale": "Acts as a pager, which can spawn commands, so ask only.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "git-delta"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "git-delta"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "git-delta"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "git-delta"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(delta *)"
-        ],
+        "ask": ["Bash(delta *)"],
         "deny": []
       },
       "state": {
         "applied": {
-          "ask": [
-            "Bash(delta *)"
-          ]
+          "ask": ["Bash(delta *)"]
         }
       }
     },
     {
       "name": "tokei",
       "binary": "tokei",
-      "check": [
-        "tokei",
-        "--version"
-      ],
+      "check": ["tokei", "--version"],
       "symlink": null,
       "description": "Lines-of-code counter.",
       "rationale": "Read-only count.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "tokei"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "tokei"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "tokei"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "tokei"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(tokei *)"
-        ],
+        "allow": ["Bash(tokei *)"],
         "ask": [],
         "deny": []
       },
       "state": {
         "applied": {
-          "allow": [
-            "Bash(tokei *)"
-          ]
+          "allow": ["Bash(tokei *)"]
         }
       }
     },
     {
       "name": "difftastic",
       "binary": "difft",
-      "check": [
-        "difft",
-        "--version"
-      ],
+      "check": ["difft", "--version"],
       "symlink": null,
       "description": "Structural diff tool.",
       "rationale": "Read-only diff output.",
-      "install": [
-        [
-          "cargo",
-          "install",
-          "--locked",
-          "difftastic"
-        ]
-      ],
-      "uninstall": [
-        [
-          "cargo",
-          "uninstall",
-          "difftastic"
-        ]
-      ],
+      "install": [["cargo", "install", "--locked", "difftastic"]],
+      "uninstall": [["cargo", "uninstall", "difftastic"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(difft *)"
-        ],
+        "allow": ["Bash(difft *)"],
         "ask": [],
         "deny": []
       },
       "install_note": "Installed with cargo from the rustup stable toolchain (auto-installed as a dependency). apt's cargo is too old for current releases.",
-      "requires": [
-        "rustup"
-      ]
+      "requires": ["rustup"]
     },
     {
       "name": "universal-ctags",
       "binary": "ctags",
-      "check": [
-        "ctags",
-        "--version"
-      ],
+      "check": ["ctags", "--version"],
       "symlink": null,
       "description": "Source tag generator.",
       "rationale": "-f and other flags write tag files, so every use is ask. Read-only modes could be allowed later if needed.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "universal-ctags"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "universal-ctags"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "universal-ctags"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "universal-ctags"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(ctags *)"
-        ],
+        "ask": ["Bash(ctags *)"],
         "deny": []
       },
       "state": {
         "applied": {
-          "ask": [
-            "Bash(ctags *)"
-          ]
+          "ask": ["Bash(ctags *)"]
         }
       }
     },
     {
       "name": "dust",
       "binary": "dust",
-      "check": [
-        "dust",
-        "--version"
-      ],
+      "check": ["dust", "--version"],
       "symlink": null,
       "description": "Disk usage tree.",
       "rationale": "Read-only.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "du-dust"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "du-dust"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "du-dust"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "du-dust"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(dust *)"
-        ],
+        "allow": ["Bash(dust *)"],
         "ask": [],
         "deny": []
       },
       "state": {
         "applied": {
-          "allow": [
-            "Bash(dust *)"
-          ]
+          "allow": ["Bash(dust *)"]
         }
       }
     },
     {
       "name": "duf",
       "binary": "duf",
-      "check": [
-        "duf",
-        "--version"
-      ],
+      "check": ["duf", "--version"],
       "symlink": null,
       "description": "Disk usage and mount overview.",
       "rationale": "Read-only.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "duf"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "duf"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "duf"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "duf"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(duf *)"
-        ],
+        "allow": ["Bash(duf *)"],
         "ask": [],
         "deny": []
       },
       "state": {
         "applied": {
-          "allow": [
-            "Bash(duf *)"
-          ]
+          "allow": ["Bash(duf *)"]
         }
       }
     },
     {
       "name": "sd",
       "binary": "sd",
-      "check": [
-        "sd",
-        "--version"
-      ],
+      "check": ["sd", "--version"],
       "symlink": null,
       "description": "Find-and-replace CLI.",
       "rationale": "Rewrites files in place when given a file path, so ask only, never allow.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "sd"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "sd"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "sd"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "sd"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(sd *)"
-        ],
+        "ask": ["Bash(sd *)"],
         "deny": []
       },
       "state": {
         "applied": {
-          "ask": [
-            "Bash(sd *)"
-          ]
+          "ask": ["Bash(sd *)"]
         }
       }
     },
@@ -776,232 +368,89 @@
       "symlink": null,
       "description": "Flattens JSON into greppable assignments.",
       "rationale": "Read-only. It can also fetch URLs given as arguments.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "gron"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "gron"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "gron"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "gron"]],
       "enabled": true,
       "permissions": {
-        "allow": [
-          "Bash(gron *)"
-        ],
+        "allow": ["Bash(gron *)"],
         "ask": [],
         "deny": []
       },
       "state": {
         "applied": {
-          "allow": [
-            "Bash(gron *)"
-          ]
+          "allow": ["Bash(gron *)"]
         }
       }
     },
     {
       "name": "hyperfine",
       "binary": "hyperfine",
-      "check": [
-        "hyperfine",
-        "--version"
-      ],
+      "check": ["hyperfine", "--version"],
       "symlink": null,
       "description": "Command-line benchmarking.",
       "rationale": "Runs the commands it is given and --export-* writes files, so ask only.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "hyperfine"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "hyperfine"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "hyperfine"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "hyperfine"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(hyperfine *)"
-        ],
+        "ask": ["Bash(hyperfine *)"],
         "deny": []
       },
       "state": {
         "applied": {
-          "ask": [
-            "Bash(hyperfine *)"
-          ]
+          "ask": ["Bash(hyperfine *)"]
         }
       }
     },
     {
       "name": "watchexec",
       "binary": "watchexec",
-      "check": [
-        "watchexec",
-        "--version"
-      ],
+      "check": ["watchexec", "--version"],
       "symlink": null,
       "description": "Re-run a command when files change.",
       "rationale": "Executes arbitrary commands, so ask only.",
-      "install": [
-        [
-          "cargo",
-          "install",
-          "--locked",
-          "watchexec-cli"
-        ]
-      ],
-      "uninstall": [
-        [
-          "cargo",
-          "uninstall",
-          "watchexec-cli"
-        ]
-      ],
+      "install": [["cargo", "install", "--locked", "watchexec-cli"]],
+      "uninstall": [["cargo", "uninstall", "watchexec-cli"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(watchexec *)"
-        ],
+        "ask": ["Bash(watchexec *)"],
         "deny": []
       },
       "install_note": "Installed with cargo from the rustup stable toolchain (auto-installed as a dependency). apt's cargo is too old for current releases.",
-      "requires": [
-        "rustup"
-      ]
+      "requires": ["rustup"]
     },
     {
       "name": "cargo",
       "binary": "cargo",
-      "check": [
-        "cargo",
-        "--version"
-      ],
+      "check": ["cargo", "--version"],
       "symlink": null,
       "description": "Rust package manager and build tool (Ubuntu apt package).",
       "rationale": "cargo install and build run arbitrary build-script code, so those ask. Publishing is denied. Conflicts with the apt rustup package. Disabled by default: apt's cargo (1.93) is too old to build current watchexec-cli, so rustup is used instead.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "cargo"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "cargo"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "cargo"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "cargo"]],
       "enabled": false,
-      "conflicts": [
-        "rustup"
-      ],
+      "conflicts": ["rustup"],
       "permissions": {
-        "allow": [
-          "Bash(cargo --version)"
-        ],
-        "ask": [
-          "Bash(cargo install *)",
-          "Bash(cargo build*)",
-          "Bash(cargo run*)"
-        ],
-        "deny": [
-          "Bash(cargo publish*)",
-          "Bash(cargo login*)",
-          "Bash(cargo owner*)",
-          "Bash(cargo yank*)"
-        ]
-      },
-      "state": {
-        "applied": {
-          "allow": [
-            "Bash(cargo --version)"
-          ],
-          "ask": [
-            "Bash(cargo install *)",
-            "Bash(cargo build*)",
-            "Bash(cargo run*)"
-          ],
-          "deny": [
-            "Bash(cargo publish*)",
-            "Bash(cargo login*)",
-            "Bash(cargo owner*)",
-            "Bash(cargo yank*)"
-          ]
-        }
+        "allow": ["Bash(cargo --version)"],
+        "ask": ["Bash(cargo install *)", "Bash(cargo build*)", "Bash(cargo run*)"],
+        "deny": ["Bash(cargo publish*)", "Bash(cargo login*)", "Bash(cargo owner*)", "Bash(cargo yank*)"]
       }
     },
     {
       "name": "rustup",
       "binary": "rustup",
-      "check": [
-        "rustup",
-        "--version"
-      ],
+      "check": ["rustup", "--version"],
       "symlink": null,
       "description": "Rust toolchain manager (Ubuntu apt package); provides cargo and rustc at current stable. Required by difftastic and watchexec.",
       "rationale": "Downloads toolchains, so toolchain changes ask. Conflicts with apt cargo/rustc: use one or the other.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "rustup"
-        ],
-        [
-          "rustup",
-          "default",
-          "stable"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "rustup"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "rustup"], ["rustup", "default", "stable"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "rustup"]],
       "enabled": true,
-      "conflicts": [
-        "cargo"
-      ],
+      "conflicts": ["cargo"],
       "permissions": {
-        "allow": [
-          "Bash(rustup --version)",
-          "Bash(rustup show*)",
-          "Bash(cargo --version)"
-        ],
+        "allow": ["Bash(rustup --version)", "Bash(rustup show*)", "Bash(cargo --version)"],
         "ask": [
           "Bash(rustup toolchain *)",
           "Bash(rustup default *)",
@@ -1009,6 +458,11 @@
           "Bash(rustup self *)"
         ],
         "deny": []
+      },
+      "state": {
+        "applied": {
+          "allow": ["Bash(cargo --version)"]
+        }
       }
     },
     {
@@ -1018,37 +472,17 @@
       "symlink": null,
       "description": "Run a command when listed files change.",
       "rationale": "Executes arbitrary commands, so ask only.",
-      "install": [
-        [
-          "sudo",
-          "apt-get",
-          "install",
-          "-y",
-          "entr"
-        ]
-      ],
-      "uninstall": [
-        [
-          "sudo",
-          "apt-get",
-          "remove",
-          "-y",
-          "entr"
-        ]
-      ],
+      "install": [["sudo", "apt-get", "install", "-y", "entr"]],
+      "uninstall": [["sudo", "apt-get", "remove", "-y", "entr"]],
       "enabled": true,
       "permissions": {
         "allow": [],
-        "ask": [
-          "Bash(entr *)"
-        ],
+        "ask": ["Bash(entr *)"],
         "deny": []
       },
       "state": {
         "applied": {
-          "ask": [
-            "Bash(entr *)"
-          ]
+          "ask": ["Bash(entr *)"]
         }
       }
     }

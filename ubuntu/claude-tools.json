@@ -187,11 +187,14 @@
         "allow": [
           "Bash(yq *)"
         ],
-        "ask": [],
+        "ask": [
+          "Bash(yq * -*i*)"
+        ],
         "deny": [
           "Bash(yq *-i *)",
           "Bash(yq *-i)",
-          "Bash(yq *--inplace*)"
+          "Bash(yq *--inplace*)",
+          "Bash(yq *--in-place*)"
         ]
       }
     },

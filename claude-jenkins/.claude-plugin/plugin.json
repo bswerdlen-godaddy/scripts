@@ -1,0 +1,7 @@
+{
+  "name": "claude-jenkins",
+  "version": "0.1.0",
+  "description": "Guarded Jenkins operations through the jenkins_cli and jenkins_status wrappers: read jobs, status and logs, and confirm-first build, stop, rerun and annotate. No deletes, no config changes.",
+  "author": { "name": "Blake Swerdlen" },
+  "keywords": ["jenkins", "ci", "cli"]
+}
